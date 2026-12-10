@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astronaut Reorientation Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#26364d;--muted:#9aabc1;--text:#eaf1fa;--blue:#48a2ff;--orange:#f0a94c;--accent:#347fca}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3554 0,#0b1220 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1050px;margin:auto;padding:28px 18px 60px}h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:0 0 8px}h2{font-size:17px;margin:0 0 12px}.lead{color:var(--muted);max-width:780px;margin:0 0 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(290px,.85fr);gap:16px}.panel{background:linear-gradient(145deg,#17253a,#111b2b);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 35px #0003}
+.canvas-wrap{position:relative;background:radial-gradient(ellipse at 50% 40%,#1c3049,#0b1422 75%);border:1px solid #263b55;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:440px;touch-action:none}.hint{font-size:12px;color:var(--muted);padding:0 10px 10px;display:flex;justify-content:space-between}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}.metric{background:#0d1726;border:1px solid var(--line);border-radius:10px;padding:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:22px;font-variant-numeric:tabular-nums}
+.control{margin-bottom:18px}.control label{display:block;font-weight:650;margin-bottom:6px}.arms{display:grid;grid-template-columns:1fr 1fr;gap:10px}.arm{padding:10px;border:1px solid var(--line);border-radius:10px;background:#0e1929}.arm label{font-size:13px}.arm.left label{color:var(--blue)}.arm.right label{color:var(--orange)}
+select,input,button{font:inherit}select,input{width:100%;color:var(--text);background:#0a1422;border:1px solid #344962;border-radius:8px;padding:9px}
+button{border:1px solid #3a526f;border-radius:9px;background:#1a2c43;color:var(--text);padding:10px 13px;cursor:pointer;font-weight:600}button:hover{filter:brightness(1.15)}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--accent);border-color:#579fe6}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.full{width:100%}.muted{color:var(--muted);font-size:12px}.status{min-height:20px;color:#b8cce4;font-size:13px;margin-top:9px}.progress{height:5px;border-radius:5px;background:#26364d;overflow:hidden;margin-top:8px}.progress span{display:block;height:100%;width:0;background:#55a9ff;transition:width .1s}
+.info{margin-top:16px;color:var(--muted);font-size:13px}.equation{font-family:ui-monospace,monospace;color:#c5ddfa;background:#0c1726;border-radius:8px;padding:10px;overflow-wrap:anywhere}
+@media(max-width:780px){.layout{grid-template-columns:1fr}canvas{height:360px}.metrics strong{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Astronaut Reorientation Lab</h1>
+<p class="lead">An interactive numerical experiment: can an astronaut change their body orientation by moving their arms in a cycle when the external torque and total angular momentum are both zero?</p>
+<div class="layout">
+<section class="panel">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h2>3D model</h2><span class="muted">H = 0 · free space</span></div>
+ <div class="canvas-wrap"><canvas id="scene" width="900" height="660" aria-label="Rotatable 3D astronaut model"></canvas><div class="hint"><span>Drag to change the viewing angle</span><span>The view can be changed independently of the model</span></div></div>
+ <div class="metrics">
+  <div class="metric"><small>Angle from initial orientation</small><strong id="angle">0.00°</strong></div>
+  <div class="metric"><small>Completed cycles</small><strong id="cycles">0</strong></div>
+  <div class="metric"><small>Simulation time</small><strong id="time">0.00 s</strong></div>
+ </div>
+ <div class="info">The left arm is blue; the right arm is orange. The XYZ axes are fixed to the body.</div>
+</section>
+<aside class="panel">
+ <div class="control"><h2>Manual control</h2>
+  <div class="arms">
+   <div class="arm left"><label for="left">Left arm</label><select id="left"><option value="body">At the side</option><option value="front">Forward</option><option value="side">Out to the side</option><option value="up">Up</option></select></div>
+   <div class="arm right"><label for="right">Right arm</label><select id="right"><option value="body">At the side</option><option value="front">Forward</option><option value="side">Out to the side</option><option value="up">Up</option></select></div>
+  </div>
+  <button id="apply" class="primary full" style="margin-top:10px">Move arms</button>
+  <p class="muted">The arms move smoothly to the selected positions. You can issue another command once the movement is complete.</p>
+ </div>
+ <div class="control"><h2>Preset sequence</h2>
+  <p class="muted">Starting position → left arm forward and right arm out to the side → left arm returns → right arm returns.</p>
+  <label for="repeat">Number of repetitions</label><select id="repeat"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option><option>50</option></select>
+  <div class="row" style="margin-top:10px"><button id="run" class="primary">▶ Run cycles</button><button id="stop" disabled>Stop</button></div>
+  <div class="progress"><span id="progress"></span></div><div class="status" id="status" aria-live="polite">Ready to run the experiment.</div>
+ </div>
+ <div class="control"><h2>Experiment controls</h2><button id="reset" class="full">↺ Reset all</button></div>
+ <div class="control"><h2>Model parameters</h2>
+  <div class="muted">This is an illustrative model with explicitly specified parameters:</div>
+  <ul class="muted" style="padding-left:18px;margin:7px 0">
+   <li>mass of each arm: 3.5 kg (a point mass at the end of a massless arm);</li>
+   <li>shoulder-to-hand length: 0.65 m;</li>
+   <li>distance between shoulders: 0.44 m;</li>
+   <li>body inertia tensor: diagonal (8, 6, 5) kg·m².</li>
+  </ul>
+ </div>
+</aside>
+</div>
+<section class="panel info" style="margin-top:16px">
+ <h2 style="color:var(--text)">Physical model and limitations</h2>
+ <p>In the body-fixed coordinate system, the position of each arm is described by a unit vector <i>u</i>. The point mass representing each arm is located at <i>r = r<sub>shoulder</sub> + L u</i>. The system inertia tensor includes the body and both arm masses. With zero total angular momentum, the body angular velocity is obtained from:</p>
+ <div class="equation">ω = − I(q)<sup>−1</sup> Σ m [ r × (L · du/dt) ]</div>
+ <p>The body orientation is integrated using this angular-velocity field. When the arms return to their initial configuration, the body’s instantaneous angular velocity is zero again, but its orientation may differ from the initial one.</p>
+ <p><b style="color:#e6eef8">Important:</b> this is a simplified model: the arms are represented by massless rods with point masses rather than distributed mass. The joints follow the selected trajectories independently. The model is useful for exploring the underlying principle, but it is neither a biomechanical model of a human nor an accurate prediction for a real astronaut. The resulting angle and any cumulative effect must be determined by running the simulation; they should not be assumed in advance.</p>
+</section>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('scene'),ctx=canvas.getContext('2d');
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/(Math.hypot(...a)||1));
+const mass=3.5,L=.65,shoulders=[[-.22,0,0],[.22,0,0]],Ib=[8,6,5],identity=[1,0,0,0];
+const poses={body:[0,-1,0],front:[0,0,1],side:[-1,0,0],up:[0,1,0]};
+let quat=identity.slice(),arms=[poses.body.slice(),poses.body.slice()],elapsed=0,cycles=0,busy=false,stopRequested=false,drag=null,yaw=.55,pitch=.2;
+const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+const qnorm=q=>mul(q,1/Math.hypot(...q));
+const rotate=(q,v)=>qmul(qmul(q,[0,...v]),[q[0],-q[1],-q[2],-q[3]]).slice(1);
+function slerp(a,b,t){let d=Math.max(-1,Math.min(1,dot(a,b)));if(d<0){b=mul(b,-1);d=-d}if(d>.9995)return unit(add(mul(a,1-t),mul(b,t)));let th=Math.acos(d),s=Math.sin(th);return add(mul(a,Math.sin((1-t)*th)/s),mul(b,Math.sin(t*th)/s))}
+function solve3(A,b){A=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<3;i++){let p=i;for(let j=i+1;j<3;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;if(Math.abs(A[p][i])<1e-12)throw Error('Singular inertia tensor');[A[i],A[p]]=[A[p],A[i]];let d=A[i][i];for(let k=i;k<4;k++)A[i][k]/=d;for(let j=0;j<3;j++)if(j!==i){d=A[j][i];for(let k=i;k<4;k++)A[j][k]-=d*A[i][k]}}return A.map(r=>r[3])}
+function omegaFor(uu,duu){let I=[[Ib[0],0,0],[0,Ib[1],0],[0,0,Ib[2]]],h=[0,0,0];for(let k=0;k<2;k++){let r=add(shoulders[k],mul(uu[k],L)),rd=mul(duu[k],L);for(let i=0;i<3;i++)for(let j=0;j<3;j++)I[i][j]+=mass*((i===j?dot(r,r):0)-r[i]*r[j]);h=add(h,mul(cross(r,rd),mass))}return solve3(I,mul(h,-1))}
+function derivative(a,b,t){let e=1e-5,lo=Math.max(0,t-e),hi=Math.min(1,t+e);return mul(sub(slerp(a,b,hi),slerp(a,b,lo)),1/(hi-lo||1))}
+function integrateSegment(target,duration=1.2){
+ const from=arms.map(v=>v.slice()),to=target.map(v=>v.slice()),dt=.004,N=Math.ceil(duration/dt),step=duration/N;
+ for(let i=0;i<N;i++){
+  const t=(i+.5)/N,cur=from.map((v,k)=>slerp(v,to[k],t)),du=from.map((v,k)=>mul(derivative(v,to[k],t),1/duration)),w=omegaFor(cur,du),speed=Math.hypot(...w);
+  if(speed>1e-12){const half=speed*step/2,axis=mul(w,1/speed),dq=[Math.cos(half),...mul(axis,Math.sin(half))];quat=qnorm(qmul(quat,dq))}
+ }
+ arms=to;elapsed+=duration;
+}
+function orientationAngle(){return 2*Math.acos(Math.min(1,Math.abs(quat[0])))*180/Math.PI}
+function update(){ $('angle').textContent=orientationAngle().toFixed(3)+'°';$('cycles').textContent=cycles;$('time').textContent=elapsed.toFixed(2)+' s';draw()}
+function draw(){
+ const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+ const f=unit([-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)]),right=unit(cross(f,[0,1,0])),up=cross(right,f);
+ const project=p=>{const d=dot(p,f)+5.2;return [w/2+dot(p,right)*w*.67/d,h*.49-dot(p,up)*w*.67/d]};
+ function line(a,b,color,width){let A=project(rotate(quat,a)),B=project(rotate(quat,b));ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke()}
+ function sphere(p,r,color){let P=project(rotate(quat,p));ctx.beginPath();ctx.arc(P[0],P[1],r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+ // Body-fixed axes
+ [[1,0,0,'#e17878'],[0,1,0,'#69bd87'],[0,0,1,'#68a9ed']].forEach(([x,y,z,c])=>{let A=project(rotate(quat,[0,0,0])),B=project(rotate(quat,[x*.8,y*.8,z*.8]));ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.strokeStyle=c;ctx.globalAlpha=.5;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1});
+ line([0,-.52,0],[0,.32,0],'#aab9ca',27);
+ line([0,-.45,0],[-.13,-1.15,0],'#788ba2',13);line([0,-.45,0],[.13,-1.15,0],'#788ba2',13);
+ sphere([0,.53,0],.22,'#b7c7d9');
+ for(let k=0;k<2;k++){const s=shoulders[k],end=add(s,mul(arms[k],L));line(s,end,k===0?'#48a2ff':'#f0a94c',12);sphere(s,.07,'#d7e2ee');sphere(end,.085,k===0?'#48a2ff':'#f0a94c')}
+ ctx.fillStyle='#a8bad0';ctx.font='17px system-ui';let c=project([0,0,0]);ctx.fillText('X',c[0]+w*.13,c[1]);ctx.fillText('Y',c[0],c[1]-w*.15);ctx.fillText('Z',c[0]-w*.02,c[1]+w*.15);
+}
+function getTarget(){return [$('left').value==='side'?[-1,0,0]:poses[$('left').value],$('right').value==='side'?[1,0,0]:poses[$('right').value]].map(v=>v.slice())}
+function setBusy(v){busy=v;$('apply').disabled=v;$('run').disabled=v;$('reset').disabled=v;$('stop').disabled=!v}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function execute(target){if(stopRequested)return;integrateSegment(target);update();await wait(15)}
+async function runSequence(){
+ if(busy)return;stopRequested=false;setBusy(true);$('status').textContent='Running sequence…';
+ const n=+$('repeat').value,home=arms.map(v=>v.slice()),pose2=[poses.front,[-1,0,0]],pose3=[poses.body,[-1,0,0]];
+ for(let i=0;i<n;i++){if(stopRequested)break;await execute(pose2);if(stopRequested)break;await execute(pose3);if(stopRequested)break;await execute(home);if(stopRequested)break;cycles++;$('progress').style.width=(cycles/n*100)+'%';update()}
+ $('status').textContent=stopRequested?'Execution stopped.':'Experiment complete.';setBusy(false)
+}
+$('apply').addEventListener('click',()=>{if(busy)return;setBusy(true);$('status').textContent='Moving arms…';integrateSegment(getTarget());update();$('status').textContent='Movement complete.';setBusy(false)});
+$('run').addEventListener('click',runSequence);
+$('stop').addEventListener('click',()=>{stopRequested=true;$('status').textContent='Stopping after the current movement…'});
+$('reset').addEventListener('click',()=>{stopRequested=true;setBusy(false);quat=identity.slice();arms=[poses.body.slice(),poses.body.slice()];elapsed=0;cycles=0;$('left').value='body';$('right').value='body';$('progress').style.width='0%';$('status').textContent='State reset.';update()});
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag.yaw+(e.clientX-drag.x)*.008;pitch=Math.max(-1.35,Math.min(1.35,drag.pitch+(e.clientY-drag.y)*.008));draw()});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+update();
+})();
+</script>
+</body></html>
